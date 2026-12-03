@@ -1,93 +1,105 @@
 const express = require('express');
 const app = express();
-const PORT = process.env.PORT;
-
+const PORT = 3000;
 
 app.use(express.json());
 
-
-app.use((req, res, next) => {
-  console.log(`[${new Date().toLocaleTimeString()}] ${req.method} ${req.originalUrl}`);
-  next();
+app.get('/', (req, res) => {
+  res.json({ message: 'Hello, I am the blog API' });
 });
 
 const articles = [
-  { id: 1, title: 'Introduction to MERN Stack', author: 'Admin' },
-  { id: 2, title: 'Mastering Asynchronous Node.js', author: 'Admin' }
+  { id: 1, title: 'Welcome to the blog', author: 'Admin' },
+  { id: 2, title: 'My first Express server', author: 'Aya' },
+  { id: 3, title: 'Testing an API with Postman', author: 'Aya' }
 ];
 
-const users = [
-  { id: 1, name: 'Youssef', email: 'youssef@polytechnique.tn', role: 'student' },
-  { id: 2, name: 'Aya', email: 'aya@polytechnique.tn', role: 'student' },
-  { id: 3, name: 'Karim', email: 'karim@polytechnique.tn', role: 'student' }
-];
+app.get('/api/articles', (req, res) => {
+  const { author } = req.query;
 
-app.get('/', (req, res) => {
-  res.status(200).send('<h1>MERN Blog API is operational</h1>');
+  let result = articles;
+  if (author) {
+    result = articles.filter((a) => a.author === author);
+  }
+  res.json({ total: result.length, articles: result });
 });
 
+app.get('/api/articles/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const article = articles.find((a) => a.id === id);
+
+  if (!article) {
+    return res.status(404).json({ error: `Article ${id} not found` });
+  }
+  res.json(article);
+});
+
+let nextId = 4;
+
+app.post('/api/articles', (req, res) => {
+  const { title, author } = req.body; // destructuring
+
+  if (!title || !author) {
+    return res.status(400).json({ error: 'Title and author are required' });
+  }
+
+  const newArticle = { id: nextId, title: title, author: author };
+  nextId = nextId + 1;
+  articles.push(newArticle);
+
+  res.status(201).json({ message: 'Article created', article: newArticle });
+});
+
+
+const users = [
+  { id: 1, name: 'Aya', email: 'aya@polytechnique.tn' },
+  { id: 2, name: 'Youssef', email: 'youssef@polytechnique.tn' },
+  { id: 3, name: 'Karim', email: 'karim@polytechnique.tn' }
+];
+
+
 app.get('/about', (req, res) => {
-  res.status(200).json({
-    application: 'MERN Blog API',
-    course: 'MERN Stack Course - Week 1: Back-End Foundations & Advanced JavaScript Practice',
-    institution: 'École Polytechnique de Sousse',
+  res.json({
+    application: 'my-blog-api',
+    student: 'Oussama Moussa',
     version: '1.0.0'
   });
 });
 
+
 app.get('/api/users', (req, res) => {
-  res.status(200).json({
-    total: users.length,
-    users
-  });
-});
+  const { name } = req.query;
 
-app.get('/api/articles', (req, res) => {
-  res.status(200).json({
-    total: articles.length,
-    articles
-  });
-});
-
-app.post('/api/articles', (req, res) => {
-  const { title, author = 'Anonymous' } = req.body;
-
-  if (!title) {
-    return res.status(400).json({
-      error: 'The title field is mandatory.'
-    });
+  let result = users;
+  if (name) {
+    result = users.filter((u) => u.name === name);
   }
-
-  const newArticle = {
-    id: Date.now(),
-    title,
-    author
-  };
-
-  articles.push(newArticle);
-
-  return res.status(201).json({
-    message: 'Article created successfully!',
-    article: newArticle
-  });
+  res.json(result);
 });
+
+
+app.get('/api/users/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const user = users.find((u) => u.id === id);
+
+  if (!user) {
+    return res.status(404).json({ error: `User ${id} not found` });
+  }
+  res.json(user);
+});
+
 
 app.post('/contact', (req, res) => {
-  const { email, message } = req.body || {};
+  const { email, message } = req.body;
 
   if (!email || !message) {
-    return res.status(400).json({
-      error: 'Both email and message fields are mandatory.'
-    });
+    return res.status(400).json({ error: 'Email and message are required' });
   }
 
-  return res.status(200).json({
-    success: true,
-    message: 'Your message has been received. Thank you for contacting us!',
-    data: { email, message }
-  });
+  res.status(200).json({ message: 'Thank you, your message has been received' });
 });
 
+
 app.listen(PORT, () => {
-  console.log(`Server listening on http://localhost:${PORT}`);
+  console.log(`Server running at http://localhost:${PORT}`);
 });
