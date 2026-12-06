@@ -5,7 +5,7 @@ async function connectDB(uri) {
     throw new Error('MongoDB URI is missing from environment variables (.env)');
   }
   await mongoose.connect(uri, {
-    autoIndex: true // Automatically builds indexes (e.g., unique) in development
+    autoIndex: true
   });
   console.log('MongoDB Atlas connection established successfully!');
 }

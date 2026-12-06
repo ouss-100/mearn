@@ -1,9 +1,35 @@
 const Article = require('../models/articleModel');
-const User = require('../models/userModel');
 
 const getAllArticles = async (req, res) => {
   try {
-    const articles = await Article.find().populate('author', 'name email');
+    const articles = await Article.find().populate('author', 'name email role');
+    res.status(200).json(articles);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+const getArticleById = async (req, res) => {
+  try {
+    const article = await Article.findById(req.params.id).populate('author', 'name email role');
+    if (!article) {
+      return res.status(404).json({ message: 'Article non trouve' });
+    }
+    res.status(200).json(article);
+  } catch (err) {
+    if (err.name === 'CastError') {
+      return res.status(400).json({ message: 'Identifiant invalide' });
+    }
+    res.status(500).json({ message: err.message });
+  }
+};
+
+const getMyArticles = async (req, res) => {
+  try {
+    const articles = await Article.find({ author: req.user._id }).populate(
+      'author',
+      'name email role'
+    );
     res.status(200).json(articles);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -12,65 +38,47 @@ const getAllArticles = async (req, res) => {
 
 const createArticle = async (req, res) => {
   try {
-    const { title, content, authorId } = req.body;
+    const { title, content } = req.body;
 
-    if (!title || !content || !authorId) {
-      return res.status(400).json({ message: 'title, content, and authorId are required' });
+    if (!title || !content) {
+      return res.status(400).json({ message: 'Titre et contenu obligatoires' });
     }
 
-    const author = await User.findById(authorId);
-    if (!author) {
-      return res.status(404).json({ message: 'Author not found (invalid authorId)' });
-    }
+    const newArticle = await Article.create({
+      title,
+      content,
+      author: req.user._id
+    });
 
-    const newArticle = await Article.create({ title, content, author: authorId });
-    const populatedArticle = await newArticle.populate('author', 'name email');
-    res.status(201).json(populatedArticle);
+    const populated = await newArticle.populate('author', 'name email role');
+    res.status(201).json(populated);
   } catch (err) {
-    if (err.name === 'CastError') {
-      return res.status(400).json({ message: 'Invalid resource identifier (ObjectId expected)' });
-    }
-    if (err.name === 'ValidationError') {
-      return res.status(400).json({ message: err.message });
-    }
-    res.status(500).json({ message: err.message });
-  }
-};
-
-const getArticleById = async (req, res) => {
-  try {
-    const article = await Article.findById(req.params.id).populate('author', 'name email');
-    if (!article) {
-      return res.status(404).json({ message: 'Article not found' });
-    }
-    res.status(200).json(article);
-  } catch (err) {
-    // Exercise 2 - malformed ObjectId
-    if (err.name === 'CastError') {
-      return res.status(400).json({ message: 'Invalid resource identifier (ObjectId expected)' });
-    }
     res.status(500).json({ message: err.message });
   }
 };
 
 const updateArticle = async (req, res) => {
   try {
-    const article = await Article.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true, runValidators: true }
-    );
+    const article = await Article.findById(req.params.id);
     if (!article) {
-      return res.status(404).json({ message: 'Article not found for update' });
+      return res.status(404).json({ message: 'Article non trouve' });
     }
-    const populated = await article.populate('author', 'name email');
+
+    if (article.author.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+      return res.status(403).json({
+        message: "Action interdite : vous n'etes pas l'auteur de cet article"
+      });
+    }
+
+    article.title = req.body.title || article.title;
+    article.content = req.body.content || article.content;
+
+    const updated = await article.save();
+    const populated = await updated.populate('author', 'name email role');
     res.status(200).json(populated);
   } catch (err) {
     if (err.name === 'CastError') {
-      return res.status(400).json({ message: 'Invalid resource identifier (ObjectId expected)' });
-    }
-    if (err.name === 'ValidationError') {
-      return res.status(400).json({ message: err.message });
+      return res.status(400).json({ message: 'Identifiant invalide' });
     }
     res.status(500).json({ message: err.message });
   }
@@ -78,14 +86,22 @@ const updateArticle = async (req, res) => {
 
 const deleteArticle = async (req, res) => {
   try {
-    const article = await Article.findByIdAndDelete(req.params.id);
+    const article = await Article.findById(req.params.id);
     if (!article) {
-      return res.status(404).json({ message: 'Article not found for deletion' });
+      return res.status(404).json({ message: 'Article non trouve' });
     }
-    res.status(200).json({ message: 'Article deleted successfully', id: req.params.id });
+
+    if (article.author.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+      return res.status(403).json({
+        message: "Action interdite : vous n'etes pas l'auteur de cet article"
+      });
+    }
+
+    await Article.findByIdAndDelete(req.params.id);
+    res.status(200).json({ message: 'Article supprime avec succes', id: req.params.id });
   } catch (err) {
     if (err.name === 'CastError') {
-      return res.status(400).json({ message: 'Invalid resource identifier (ObjectId expected)' });
+      return res.status(400).json({ message: 'Identifiant invalide' });
     }
     res.status(500).json({ message: err.message });
   }
@@ -93,8 +109,9 @@ const deleteArticle = async (req, res) => {
 
 module.exports = {
   getAllArticles,
-  createArticle,
   getArticleById,
+  getMyArticles,
+  createArticle,
   updateArticle,
   deleteArticle
 };

@@ -1,10 +1,24 @@
 const express = require('express');
 const router = express.Router();
-const userController = require('../controllers/userController');
+const {
+  registerUser,
+  loginUser,
+  getUserProfile,
+  getAllUsers,
+  updatePassword,
+  updateUserRole
+} = require('../controllers/userController');
+const { protect, adminOnly } = require('../middlewares/authMiddleware');
 
-router.get('/', userController.getUsers);
-router.get('/:id', userController.getUserById);
-router.post('/', userController.createUser);
-router.delete('/:id', userController.deleteUser); // Exercise 1
+router.post('/register', registerUser);
+router.post('/login', loginUser);
+
+router.get('/profile', protect, getUserProfile);
+
+router.put('/update-password', protect, updatePassword);
+
+router.get('/', protect, adminOnly, getAllUsers);
+
+router.put('/:id/role', protect, adminOnly, updateUserRole);
 
 module.exports = router;
