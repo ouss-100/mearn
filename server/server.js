@@ -1,122 +1,83 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
+import authRoutes from './routes/authRoutes.js';
+import aiRoutes from './routes/aiRoutes.js';
+import { protect } from './middleware/authMiddleware.js';
 
 const app = express();
-const PORT = 5000;
-const JWT_SECRET = process.env.JWT_SECRET || 'polytech_mern_s8_secret_2026';
+const PORT = process.env.PORT || 5000;
 
-app.use(cors({ origin: ['http://localhost:5173', 'http://127.0.0.1:5173'] }));
-app.use(express.json());
+if (process.env.MONGO_URI) {
+  mongoose.connect(process.env.MONGO_URI).catch(() => {});
+}
 
-// Compte test pre-enregistre : etudiant@polytecsousse.tn / mern2026
-const users = [
-  {
-    id: 1,
-    name: 'Dr. Abdelweheb GUEDDES',
-    email: 'etudiant@polytecsousse.tn',
-    passwordHash: bcrypt.hashSync('mern2026', 10),
-    role: 'author'
+app.disable('x-powered-by');
+const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim());
+
+app.use(cors({
+  origin: (origin, cb) => {
+    if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+    cb(new Error('Origine bloquee par CORS_ORIGINS'));
   }
-];
+}));
+app.use(express.json());
 
 let articles = [
   {
-    id: 1,
-    titre: 'Securite Stateless avec JWT',
+    id: '1',
+    titre: 'Architecture BFF : Proteger sa Cle Gemini cote Express',
     auteur: 'Dr. Abdelweheb GUEDDES',
-    categorie: 'Cybersecurite',
-    contenu: 'Un jeton JWT signe avec HMAC-SHA256 permet au serveur Express de verifier l identite du client sans stocker de session en RAM.'
+    categorie: 'IA & Securite',
+    contenu:
+      'Une cle API LLM ne doit jamais figurer dans le code React. Le serveur Express agit comme proxy BFF authentifie par JWT afin d isoler GEMINI_API_KEY dans .env.'
   },
   {
-    id: 2,
-    titre: 'Gestion de Session dans Redux Toolkit',
-    auteur: 'Ing. Slim',
-    categorie: 'Architecture',
-    contenu: 'Stocker { user, token } dans un authSlice Redux permet de suivre auth/loginSuccess et auth/logout en direct dans Redux DevTools.'
-  },
-  {
-    id: 3,
-    titre: 'Composant Sentinelle ProtectedRoute',
-    auteur: 'Dr. Abdelweheb GUEDDES',
-    categorie: 'Front-End',
-    contenu: 'Un wrapper de 8 lignes lit state.auth.user via useSelector() et redirige les visiteurs non connectes vers /login.'
+    id: '2',
+    titre: 'Deploiement Cloud MERN : Atlas, Render et Vercel',
+    auteur: 'Equipe Polytech Sousse',
+    categorie: 'DevOps',
+    contenu:
+      'Le passage en production decouple le bundle statique React (Vercel + vercel.json) de l API REST Express (Render + CORS_ORIGINS + /api/health).'
   }
 ];
 
-function protect(req, res, next) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ message: 'Acces refuse : jeton JWT manquant.' });
-  }
-  const token = authHeader.split(' ')[1];
-  try {
-    req.user = jwt.verify(token, JWT_SECRET);
-    next();
-  } catch (err) {
-    return res.status(401).json({ message: 'Jeton JWT invalide ou expire.' });
-  }
-}
-
-app.post('/api/auth/register', async (req, res) => {
-  const { name, email, password } = req.body;
-  if (!name || !email || !password) {
-    return res.status(400).json({ message: 'Tous les champs sont obligatoires.' });
-  }
-  if (users.find((u) => u.email === email)) {
-    return res.status(400).json({ message: 'Cet email est deja enregistre.' });
-  }
-  const passwordHash = await bcrypt.hash(password, 10);
-  const newUser = { id: Date.now(), name, email, passwordHash, role: 'author' };
-  users.push(newUser);
-  const userPublic = { id: newUser.id, name: newUser.name, email: newUser.email, role: newUser.role };
-  const token = jwt.sign(userPublic, JWT_SECRET, { expiresIn: '2h' });
-  res.status(201).json({ token, user: userPublic });
+app.get('/api/health', (req, res) => {
+  res.status(200).json({
+    status: 'OK',
+    database: process.env.MONGO_URI
+      ? (mongoose.connection.readyState === 1 ? 'connected' : 'connecting')
+      : 'memory-demo',
+    uptimeSeconds: Math.floor(process.uptime())
+  });
 });
 
-app.post('/api/auth/login', async (req, res) => {
-  const { email, password } = req.body;
-  const user = users.find((u) => u.email === email);
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-    return res.status(401).json({ message: 'Email ou mot de passe incorrect.' });
-  }
-  const userPublic = { id: user.id, name: user.name, email: user.email, role: user.role };
-  const token = jwt.sign(userPublic, JWT_SECRET, { expiresIn: '2h' });
-  res.status(200).json({ token, user: userPublic });
-});
+app.use('/api/auth', authRoutes);
+app.use('/api/ai', aiRoutes);
 
+// CRUD Articles (deja fonctionnel depuis la Seance 8)
 app.get('/api/articles', (req, res) => res.status(200).json(articles));
 
 app.get('/api/articles/:id', (req, res) => {
-  const article = articles.find((a) => a.id === parseInt(req.params.id, 10));
-  if (!article) return res.status(404).json({ message: 'Article introuvable.' });
-  res.status(200).json(article);
+  const art = articles.find((a) => a.id === req.params.id);
+  if (!art) return res.status(404).json({ message: 'Article introuvable.' });
+  res.status(200).json(art);
 });
 
 app.post('/api/articles', protect, (req, res) => {
   const { titre, categorie, contenu } = req.body;
-  if (!titre || !contenu) {
-    return res.status(400).json({ message: 'Titre et contenu requis.' });
-  }
-  const nouvelArticle = {
-    id: Date.now(),
-    titre,
-    categorie: categorie || 'Cybersecurite',
-    auteur: req.user.name,
-    contenu
-  };
-  articles = [nouvelArticle, ...articles];
-  res.status(201).json(nouvelArticle);
+  if (!titre || !contenu) return res.status(400).json({ message: 'Titre et contenu requis.' });
+  const created = { id: String(Date.now()), titre, auteur: req.user.name, categorie: categorie || 'MERN', contenu };
+  articles.unshift(created);
+  res.status(201).json(created);
 });
 
 app.delete('/api/articles/:id', protect, (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  articles = articles.filter((a) => a.id !== id);
-  res.status(200).json({ message: 'Article supprime.', id });
+  articles = articles.filter((a) => a.id !== req.params.id);
+  res.status(200).json({ message: 'Article supprime.' });
 });
 
-app.listen(PORT, () => {
-  console.log(`[API Express + JWT] Serveur actif sur http://localhost:${PORT}`);
-  console.log('Compte test : etudiant@polytecsousse.tn / mern2026');
-});
+app.listen(PORT, () => console.log(`Serveur Express Base S8 (Starter S9) actif sur le port ${PORT}`));

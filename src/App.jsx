@@ -19,7 +19,14 @@ export default function App() {
         <Route path="articles/:id" element={<ArticleDetail />} />
         <Route path="login" element={<Login />} />
         <Route path="register" element={<Register />} />
-        <Route path="nouveau" element={<ProtectedRoute><ArticleCreate /></ProtectedRoute>} />
+        <Route
+          path="nouveau"
+          element={
+            <ProtectedRoute>
+              <ArticleCreate />
+            </ProtectedRoute>
+          }
+        />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

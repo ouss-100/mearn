@@ -1,17 +1,10 @@
 import { createSlice } from '@reduxjs/toolkit';
 
-function loadSavedUser() {
-  try {
-    const savedUser = localStorage.getItem('user');
-    return savedUser ? JSON.parse(savedUser) : null;
-  } catch {
-    localStorage.removeItem('user');
-    return null;
-  }
-}
+// Lecture synchrone de localStorage au demarrage (survit au F5)
+const savedUser = localStorage.getItem('user');
 
 const initialState = {
-  user: loadSavedUser(),
+  user: savedUser ? JSON.parse(savedUser) : null,
   token: localStorage.getItem('token') || null
 };
 

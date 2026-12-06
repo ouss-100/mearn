@@ -8,10 +8,26 @@ export default function ArticleDetail() {
   const navigate = useNavigate();
   const user = useSelector((state) => state.auth.user);
   const [article, setArticle] = useState(null);
+  const [synthese, setSynthese] = useState(null);
+  const [loadingAI, setLoadingAI] = useState(false);
+  const [erreurAI, setErreurAI] = useState('');
 
   useEffect(() => {
     api.get(`/articles/${id}`).then((res) => setArticle(res.data)).catch(() => {});
   }, [id]);
+
+  const handleResumer = async () => {
+    try {
+      setErreurAI('');
+      setLoadingAI(true);
+      const res = await api.post('/ai/summarize', { titre: article.titre, contenu: article.contenu });
+      setSynthese(res.data);
+    } catch (err) {
+      setErreurAI(err.response?.data?.message || 'Erreur lors de la synthese Gemini.');
+    } finally {
+      setLoadingAI(false);
+    }
+  };
 
   const handleDelete = async () => {
     await api.delete(`/articles/${id}`);
@@ -32,7 +48,48 @@ export default function ArticleDetail() {
       </div>
       <h1 style={{ fontSize: '1.8rem', margin: '12px 0 8px' }}>{article.titre}</h1>
       <p style={{ color: '#64748b', marginBottom: '20px' }}>Par <strong>{article.auteur}</strong></p>
-      <p style={{ lineHeight: 1.7 }}>{article.contenu}</p>
+
+      <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '10px', padding: '16px', marginBottom: '20px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+          <strong style={{ color: '#065f46' }}>Synthese Express par Gemini</strong>
+          <button
+            type="button"
+            onClick={handleResumer}
+            disabled={loadingAI}
+            style={{
+              backgroundColor: '#0d9488',
+              color: 'white',
+              border: 'none',
+              padding: '8px 14px',
+              borderRadius: '6px',
+              fontWeight: '600',
+              cursor: loadingAI ? 'not-allowed' : 'pointer',
+              opacity: loadingAI ? 0.7 : 1
+            }}
+          >
+            {loadingAI ? 'Analyse en cours...' : 'Resumer en 3 points cles'}
+          </button>
+        </div>
+        {erreurAI && (
+          <p style={{ marginTop: '10px', color: '#b91c1c', fontSize: '0.9rem' }}>
+            {erreurAI}
+          </p>
+        )}
+        {synthese && (
+          <div style={{ marginTop: '12px', color: '#064e3b' }}>
+            <p style={{ fontSize: '0.85rem', marginBottom: '8px' }}>
+              Temps de lecture estime : {synthese.tempsLecture} min
+            </p>
+            <ul style={{ paddingLeft: '20px', lineHeight: 1.6 }}>
+              {synthese.points.map((pt, i) => (
+                <li key={i}>{pt}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      <p style={{ lineHeight: 1.7, whiteSpace: 'pre-line' }}>{article.contenu}</p>
       <div style={{ marginTop: '24px' }}><Link to="/articles">&larr; Retour au catalogue</Link></div>
     </article>
   );

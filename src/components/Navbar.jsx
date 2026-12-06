@@ -7,6 +7,12 @@ export default function Navbar() {
   const user = useSelector((state) => state.auth.user);
   const dispatch = useDispatch();
   const navigate = useNavigate();
+
+  const handleLogout = () => {
+    dispatch(logout());
+    navigate('/login');
+  };
+
   return (
     <header style={{ backgroundColor: '#1e3a8a', color: 'white', padding: '14px 20px' }}>
       <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -19,23 +25,12 @@ export default function Navbar() {
           <NavLink to="/articles" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>Articles</NavLink>
           <NavLink to="/nouveau" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>+ Publier</NavLink>
           {user ? (
-            <button
-              onClick={() => {
-                dispatch(logout());
-                navigate('/login');
-              }}
-              style={{
-                background: '#dc2626',
-                color: 'white',
-                border: 'none',
-                padding: '8px 14px',
-                borderRadius: '6px',
-                fontWeight: '600',
-                cursor: 'pointer'
-              }}
-            >
-              Logout ({user.name})
-            </button>
+            <>
+              <span style={{ fontSize: '0.85rem', marginLeft: '8px', color: '#bfdbfe' }}>{user.name}</span>
+              <button onClick={handleLogout} style={{ background: '#ef4444', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
+                Deconnexion
+              </button>
+            </>
           ) : (
             <NavLink to="/login" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>Connexion</NavLink>
           )}
