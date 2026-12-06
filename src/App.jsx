@@ -1,25 +1,22 @@
-import React, { useState } from 'react';
-import Header from './components/Header';
-import Counter from './components/Counter';
-import AutoTimer from './components/AutoTimer';
-import './index.css';
+import React from 'react';
+import { Routes, Route } from 'react-router-dom';
+import RootLayout from './layouts/RootLayout';
+import Accueil from './pages/Accueil';
+import ArticleList from './pages/ArticleList';
+import ArticleDetail from './pages/ArticleDetail';
+import ArticleCreate from './pages/ArticleCreate';
+import NotFound from './pages/NotFound';
 
 export default function App() {
-  const [showTimer, setShowTimer] = useState(true);
-
   return (
-    <div className="app-container">
-      <Header
-        title="My React Counter App"
-        subtitle="Mastering Fundamental Hooks: useState & useEffect"
-      />
-      <Counter />
-
-      <button className="btn btn-reset" onClick={() => setShowTimer(!showTimer)}>
-        {showTimer ? 'Hide Stopwatch' : 'Show Stopwatch'}
-      </button>
-
-      {showTimer && <AutoTimer />}
-    </div>
+    <Routes>
+      <Route path="/" element={<RootLayout />}>
+        <Route index element={<Accueil />} />
+        <Route path="articles" element={<ArticleList />} />
+        <Route path="articles/:id" element={<ArticleDetail />} />
+        <Route path="nouveau" element={<ArticleCreate />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
   );
 }
